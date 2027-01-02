@@ -35,14 +35,16 @@
         "data": {
           "scan_interval_minutes": "Częstotliwość aktualizacji (minuty)",
           "indoor_station_scan_interval_seconds": "Częstotliwość aktualizacji stacji wewnętrznej (sekundy)",
+          "call_status_scan_interval_seconds": "Interwał sprawdzania stanu połączenia w bezczynności (sekundy)",
           "verification_code": "Kod weryfikacyjny urządzenia",
           "use_push": "Używaj wiadomości push"
         },
         "description": "Jak często pobierać z chmury Hik-Connect stan urządzeń, kamer i obszarów (5–60 minut).",
         "data_description": {
           "indoor_station_scan_interval_seconds": "Jak często pobierać stan alarmu, sceny i przekaźników stacji wewnętrznych (10–3600 sekund). Zmiany wprowadzone na samej stacji wewnętrznej pojawią się w Home Assistant po tym czasie.",
+          "call_status_scan_interval_seconds": "Jak często sprawdzać stan połączenia, gdy urządzenie jest bezczynne (3–3600 sekund, domyślnie 3). Urządzenie, które nie jest bezczynne, jest sprawdzane co 3 sekundy, aż wróci do bezczynności. Wolniejszy interwał może zapobiec ograniczaniu poleceń przez chmurę, np. otwierania zamka; bez działającego pusha dzwonki mogą zostać pominięte.",
           "verification_code": "Potrzebny tylko dla urządzeń z włączonym szyfrowaniem obrazu i wideo. Jest wydrukowany na etykiecie urządzenia (zwykle 6 wielkich liter).",
-          "use_push": "Dzwonki i alarmy docierają z chmury natychmiast, bez sprawdzania stanu połączenia co 3 sekundy. Wyłącz, jeśli niektóre dzwonki nie docierają."
+          "use_push": "Dzwonki i alarmy docierają z chmury natychmiast, bez sprawdzania stanu połączenia w skonfigurowanym interwale. Wyłącz, jeśli niektóre dzwonki nie docierają."
         }
       },
       "devices": {

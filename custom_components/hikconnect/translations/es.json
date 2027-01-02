@@ -35,14 +35,16 @@
         "data": {
           "scan_interval_minutes": "Intervalo de actualización (minutos)",
           "indoor_station_scan_interval_seconds": "Intervalo de actualización del monitor interior (segundos)",
+          "call_status_scan_interval_seconds": "Intervalo de consulta del estado de llamada en reposo (segundos)",
           "verification_code": "Código de verificación del dispositivo",
           "use_push": "Usar mensajes push"
         },
         "description": "Con qué frecuencia se consulta en la nube de Hik-Connect el estado de los dispositivos, las cámaras y las áreas (5–60 minutos).",
         "data_description": {
           "indoor_station_scan_interval_seconds": "Con qué frecuencia se consultan la alarma, la escena y los relés de los monitores interiores (10–3600 segundos). Los cambios hechos en el propio monitor interior aparecen en Home Assistant después de este tiempo.",
+          "call_status_scan_interval_seconds": "Con qué frecuencia se consulta el estado de la llamada cuando el dispositivo está inactivo (3–3600 segundos, por defecto 3). Un dispositivo que no está inactivo se consulta cada 3 segundos hasta que vuelve a estarlo. Un intervalo más lento puede evitar que la nube limite comandos como el desbloqueo; sin push funcional se pueden perder llamadas.",
           "verification_code": "Solo es necesario para dispositivos con el cifrado de imagen y vídeo activado. Está impreso en la etiqueta del dispositivo (normalmente 6 letras mayúsculas).",
-          "use_push": "Recibe las llamadas y alarmas al instante desde la nube en lugar de consultar el estado de la llamada cada 3 segundos. Desactívelo si se pierden llamadas."
+          "use_push": "Recibe las llamadas y alarmas al instante desde la nube en lugar de consultar el estado de la llamada en el intervalo configurado. Desactívelo si se pierden llamadas."
         }
       },
       "devices": {

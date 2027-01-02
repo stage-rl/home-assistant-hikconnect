@@ -13,21 +13,29 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
     DataUpdateCoordinator,
 )
 from .button import call_target
-from .const import DOMAIN, SIGNAL_PUSH_CONFIRMED, SIGNAL_RING, SIGNAL_TALK
+from .const import (
+    DEFAULT_CALL_STATUS_SCAN_INTERVAL_SECONDS,
+    DOMAIN,
+    SIGNAL_PUSH_CONFIRMED,
+    SIGNAL_RING,
+    SIGNAL_TALK,
+)
 from .push import SIGNAL_CALL_ENDED, SIGNAL_PUSH
 
 _LOGGER = logging.getLogger(__name__)
 
-SCAN_INTERVAL = timedelta(seconds=3)  # TODO make it configurable via UI?
+# A call which is not idle is polled at this fixed interval, whatever the option says.
+ACTIVE_SCAN_INTERVAL = timedelta(seconds=3)
 SCAN_INTERVAL_TIMEOUT = timedelta(seconds=2.8)
 
 
@@ -52,9 +60,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     _patch_hikconnect_logger()
 
+    idle_interval = timedelta(
+        seconds=entry.options.get(
+            "call_status_scan_interval_seconds",
+            DEFAULT_CALL_STATUS_SCAN_INTERVAL_SECONDS,
+        )
+    )
     new_entities = []
     for device_info in coordinator.data:
-        new_entities.append(CallStatusSensor(api, device_info, push))
+        new_entities.append(CallStatusSensor(api, device_info, push, idle_interval))
         new_entities.append(LocalIpSensor(coordinator, device_info["id"]))
         new_entities.append(WanIpSensor(coordinator, device_info["id"]))
         new_entities.append(WifiSignalSensor(coordinator, device_info["id"]))
@@ -70,12 +84,23 @@ class CallStatusSensor(SensorEntity):
 
     _attr_has_entity_name = True
     _attr_translation_key = "call_status"
+    _attr_should_poll = False
 
-    def __init__(self, api: HikConnect, device_info: dict, push=None):
+    def __init__(
+        self,
+        api: HikConnect,
+        device_info: dict,
+        push=None,
+        idle_interval: timedelta = timedelta(
+            seconds=DEFAULT_CALL_STATUS_SCAN_INTERVAL_SECONDS
+        ),
+    ):
         super().__init__()
         self._api = api
         self._device_info = device_info
         self._push = push
+        self._idle_interval = idle_interval
+        self._schedule_unsub: CALLBACK_TYPE | None = None
         self._push_seen = False  # a call push for the device proved that its calls are pushed
         self._push_count = 0
         self._confirmed = False
@@ -86,6 +111,32 @@ class CallStatusSensor(SensorEntity):
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_PUSH, self._on_push))
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CALL_ENDED, self._on_call_ended))
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_TALK, self._on_talk))
+        self.async_on_remove(self._cancel_schedule)
+        self._schedule()
+
+    @callback
+    def _cancel_schedule(self) -> None:
+        if self._schedule_unsub is not None:
+            self._schedule_unsub()
+            self._schedule_unsub = None
+
+    @callback
+    def _schedule(self) -> None:
+        self._cancel_schedule()
+        interval = (
+            self._idle_interval
+            if self.native_value == "idle" and self.available and not self._talking
+            else ACTIVE_SCAN_INTERVAL
+        )
+        self._schedule_unsub = async_call_later(
+            self.hass, interval.total_seconds(), self._poll
+        )
+
+    async def _poll(self, _now) -> None:
+        self._schedule_unsub = None
+        await self.async_update()
+        self.async_write_ha_state()
+        self._schedule()
 
     @property
     def _serial(self) -> str:
@@ -104,12 +155,14 @@ class CallStatusSensor(SensorEntity):
         # no push ends a call this client ended; a poll would see it
         if serial == self._serial and self._push_confirmed():
             self._idle()
+            self._schedule()
 
     @callback
     def _on_talk(self, serial: str, active: bool) -> None:
         if serial == self._serial:
             self._talking = active
             self._push_count += 1  # drop the result of a poll which is running
+            self._schedule()
 
     @callback
     def _idle(self) -> None:
@@ -139,9 +192,11 @@ class CallStatusSensor(SensorEntity):
         self._attr_available = True
         if event["status"] == "idle":
             self._idle()
+            self._schedule()
             return
         self._set_status(event["status"], event["channel"])
         self.async_write_ha_state()
+        self._schedule()
 
     async def async_update(self) -> None:
         # only an idle device with a confirmed push needs no poll; a poll ends a call whose end no

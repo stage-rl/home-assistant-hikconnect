@@ -55,10 +55,22 @@ stateDiagram-v2
     }
 ```
 
-- **Polling** runs every 3 s (`SCAN_INTERVAL`) and calls `HikConnect.get_call_status()`. Until the
-  push is confirmed, the state and the caller info attributes are taken from the answer, like in
-  3.4.2. A failed or timed out poll makes the sensor unavailable. The timeout is 2 s:
-  `SCAN_INTERVAL_TIMEOUT` is 2.8 s, but the code passes its `.seconds`, which is the integer 2.
+- **Polling** calls `HikConnect.get_call_status()`. The sensor schedules its own polls with
+  `async_call_later` (`_attr_should_poll = False`), because the interval is an option of the config
+  entry, while the scan interval of a platform is module-wide.
+  - While the sensor is idle (and represents an available device, with no talk open), the interval
+    is `call_status_scan_interval_seconds`, 3–3600 s, default 3
+    (`DEFAULT_CALL_STATUS_SCAN_INTERVAL_SECONDS`). A slower idle interval is the workaround for
+    devices whose cloud throttles commands for about a minute after a long period of 3 s polls.
+    **Rings can be missed without a working push** (with `use_push` off, or before the push is
+    confirmed), because the sensor relies on push to see them between the idle polls.
+  - While the sensor is not idle, it is polled every 3 s (`ACTIVE_SCAN_INTERVAL`), whatever the
+    option says, until it is idle again: the end of a call is not always pushed, and the caller
+    info of a ring comes from a poll.
+  - Until the push is confirmed, the state and the caller info attributes are taken from the
+    answer, like in 3.4.2. A failed or timed out poll makes the sensor unavailable and it is polled
+    again after 3 s. The timeout is 2 s: `SCAN_INTERVAL_TIMEOUT` is 2.8 s, but the code passes its
+    `.seconds`, which is the integer 2.
 - **A connected push is no proof.** In issue #90 the push connected, the sensor stopped polling in
   3.5.0, and a real ring brought no push: the cloud does not deliver the calls of every device to
   every client (the "Receive Call from Doorbell" switch of the app, the registration lost after a
@@ -85,15 +97,16 @@ of the type `call` with the serial of the device are used.
 | Hang-up push (ext `3,4` / `3,20`, or type 14 state 3) | `idle` | cleared |
 | `SIGNAL_CALL_ENDED` for the device | `idle` | cleared |
 
-A device which is not idle is polled every 3 s also with a confirmed push. The answer of such a
-poll **never sets `ringing`**: devices can keep reporting the ring after the call ended
-(issue #86). It sets `idle` (a lost hang-up push, or an answered call, whose end no push tells) or
-`call in progress` (answered elsewhere). If the state is `ringing` and the poll says `ringing`, only
-the caller info attributes are taken.
+A device which is not idle is polled every 3 s also with a confirmed push, whatever the idle
+`call_status_scan_interval_seconds` option says. The answer of such a poll **never sets `ringing`**:
+devices can keep reporting the ring after the call ended (issue #86). It sets `idle` (a lost
+hang-up push, or an answered call, whose end no push tells) or `call in progress` (answered
+elsewhere). If the state is `ringing` and the poll says `ringing`, only the caller info attributes
+are taken.
 
 - **The caller info comes from the poll.** The app reads it once for its ring page
   (`RingLivePlayActivity.mb()`); the integration polls a ringing device anyway, so it takes the
-  attributes from those polls, at most 3 s after the ring.
+  attributes from those polls, at most 3 s after the ring (see `ACTIVE_SCAN_INTERVAL`).
 - **A hang-up push needs no request.** The device is idle and confirmed, so it is not polled; a read
   at that moment could turn the state back to `ringing` (issue #86).
 - **An answered call is polled for its end.** No push ends an answered call: in a tester's log of

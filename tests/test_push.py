@@ -2,6 +2,7 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import voluptuous as vol
 from hikconnect.exceptions import CallError, HikConnectError
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -322,3 +323,76 @@ async def test_push_state_in_config_entry(hass: HomeAssistant, hass_storage):
     api.push.call_args.args[2]({"device_id": "new"})
     assert entry.data["push"] == {"device_id": "new"}
     assert entry.data["username"] == "u"
+
+
+async def test_call_status_idle_scan_interval_default(hass: HomeAssistant):
+    api = _api()
+    await _setup(hass, api, use_push=False)
+    polls = api.get_call_status.await_count
+    await _tick(hass, 4)
+    assert api.get_call_status.await_count == polls + 1
+
+
+async def test_call_status_idle_scan_interval_option(hass: HomeAssistant):
+    api = _api()
+    await _setup(hass, api, use_push=False, call_status_scan_interval_seconds=60)
+    polls = api.get_call_status.await_count
+    await _tick(hass, 10)
+    assert api.get_call_status.await_count == polls, "idle polls use the configured interval"
+    await _tick(hass, 61)
+    assert api.get_call_status.await_count == polls + 1
+
+
+async def test_a_call_is_polled_every_3_seconds_whatever_the_idle_interval(hass: HomeAssistant):
+    api = _api()
+    await _setup(hass, api, use_push=False, call_status_scan_interval_seconds=60)
+    # the initial poll is idle, the next one is due in 60 s
+    api.get_call_status.return_value = {"status": "ringing", "info": {}}
+    await _tick(hass, 61)
+    assert hass.states.get(CALL).state == "ringing"
+    polls = api.get_call_status.await_count
+    api.get_call_status.return_value = {"status": "call in progress", "info": {}}
+    await _tick(hass, 4)
+    assert api.get_call_status.await_count == polls + 1, "a call is polled after 3 s"
+    assert hass.states.get(CALL).state == "call in progress"
+    polls = api.get_call_status.await_count
+    api.get_call_status.return_value = {"status": "idle", "info": {}}
+    await _tick(hass, 4)
+    assert api.get_call_status.await_count == polls + 1
+    assert hass.states.get(CALL).state == "idle"
+    polls = api.get_call_status.await_count
+    await _tick(hass, 10)
+    assert api.get_call_status.await_count == polls, "back to the 60 s idle interval"
+
+
+async def test_call_status_scan_interval_minimum_is_3_seconds(hass: HomeAssistant):
+    api = _api()
+    entry = await _setup(hass, api)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    with pytest.raises(vol.Invalid):
+        result["data_schema"]({"call_status_scan_interval_seconds": 2})
+    assert result["data_schema"]({"call_status_scan_interval_seconds": 3})
+
+
+async def test_a_push_ring_starts_polling_every_3_seconds(hass: HomeAssistant):
+    api = _api()
+    await _setup(hass, api, call_status_scan_interval_seconds=60)
+    # a call push confirmed the push; idle with a confirmed push is not polled
+    _send(api, "3,20,2026-01-01 09:59:00,D1,1")
+    await hass.async_block_till_done()
+    polls = api.get_call_status.await_count
+    await _tick(hass, 120)
+    assert api.get_call_status.await_count == polls
+    api.get_call_status.return_value = {"status": "ringing", "info": {"building_number": 1}}
+    _send(api, "3,3,2026-01-01 10:00:00,D1,1")
+    await hass.async_block_till_done()
+    assert hass.states.get(CALL).state == "ringing"
+    await _tick(hass, 4)
+    assert api.get_call_status.await_count == polls + 1, "caller info after 3 s"
+    assert hass.states.get(CALL).attributes["building_number"] == 1
+    polls = api.get_call_status.await_count
+    _send(api, "3,20,2026-01-01 10:00:30,D1,1")
+    await hass.async_block_till_done()
+    assert hass.states.get(CALL).state == "idle"
+    await _tick(hass, 10)
+    assert api.get_call_status.await_count == polls, "idle with a confirmed push is not polled"

@@ -35,14 +35,16 @@
         "data": {
           "scan_interval_minutes": "Päivitysväli (minuuttia)",
           "indoor_station_scan_interval_seconds": "Sisäyksikön päivitysväli (sekuntia)",
+          "call_status_scan_interval_seconds": "Puhelun tilan kyselyväli joutilaana (sekuntia)",
           "verification_code": "Laitteen vahvistuskoodi",
           "use_push": "Käytä push-viestejä"
         },
         "description": "Kuinka usein laitteiden, kameroiden ja alueiden tila haetaan Hik-Connectin pilvestä (5–60 minuuttia).",
         "data_description": {
           "indoor_station_scan_interval_seconds": "Kuinka usein sisäyksiköiden hälytys, tilanne ja releet haetaan (10–3600 sekuntia). Sisäyksiköllä tehdyt muutokset näkyvät Home Assistantissa vasta tämän ajan kuluttua.",
+          "call_status_scan_interval_seconds": "Kuinka usein puhelun tila kysytään, kun laite on joutilaana (3–3600 sekuntia, oletus 3). Laite, joka ei ole joutilaana, kysytään 3 sekunnin välein, kunnes se palaa joutilaaksi. Hitaampi väli voi estää pilveä rajoittamasta komentoja, kuten oven avausta; ilman toimivaa push-viestiä soitot voivat jäädä saapumatta.",
           "verification_code": "Tarvitaan vain laitteille, joissa kuvan ja videon salaus on käytössä. Koodi on painettu laitteen tarraan (yleensä 6 isoa kirjainta).",
-          "use_push": "Soitot ja hälytykset saadaan pilvestä heti sen sijaan, että puhelun tila haettaisiin 3 sekunnin välein. Poista käytöstä, jos soittoja jää saapumatta."
+          "use_push": "Soitot ja hälytykset saadaan pilvestä heti sen sijaan, että puhelun tila haettaisiin asetetulla välillä. Poista käytöstä, jos soittoja jää saapumatta."
         }
       },
       "devices": {

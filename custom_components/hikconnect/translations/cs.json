@@ -35,14 +35,16 @@
         "data": {
           "scan_interval_minutes": "Interval aktualizace (minuty)",
           "indoor_station_scan_interval_seconds": "Interval aktualizace vnitřní stanice (sekundy)",
+          "call_status_scan_interval_seconds": "Interval dotazování stavu hovoru v klidu (sekundy)",
           "verification_code": "Ověřovací kód zařízení",
           "use_push": "Používat push zprávy"
         },
         "description": "Jak často načítat z cloudu Hik-Connect stav zařízení, kamer a oblastí (5–60 minut).",
         "data_description": {
           "indoor_station_scan_interval_seconds": "Jak často načítat alarm, scénu a relé vnitřních stanic (10–3600 sekund). Změny provedené přímo na vnitřní stanici se v Home Assistantu projeví až po této době.",
+          "call_status_scan_interval_seconds": "Jak často dotazovat stav hovoru, když je zařízení v klidu (3–3600 sekund, výchozí 3). Zařízení, které není v klidu, se dotazuje každé 3 sekundy, dokud se nevrátí do klidu. Pomalejší interval může zabránit omezování příkazů cloudem, například odemykání; bez funkčního push se zvonění může ztratit.",
           "verification_code": "Potřebný jen pro zařízení se zapnutým šifrováním obrazu a videa. Je vytištěný na štítku zařízení (obvykle 6 velkých písmen).",
-          "use_push": "Zvonění a alarmy přicházejí z cloudu okamžitě, stav hovoru se nemusí načítat každé 3 sekundy. Pokud se některá zvonění ztrácejí, vypněte to."
+          "use_push": "Zvonění a alarmy přicházejí z cloudu okamžitě, stav hovoru se nemusí načítat v nastaveném intervalu v klidu. Pokud se některá zvonění ztrácejí, vypněte to."
         }
       },
       "devices": {
